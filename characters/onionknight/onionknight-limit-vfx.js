@@ -40,7 +40,9 @@ const OnionKnightLimitVFX=(()=>{
   sigil(3,x-102,y-174,171+charge*70,-t*.039,charge*.61);
   art.glow(2,x-94,y-172,254,259,charge*.76);
   art.strike(2,focusX-spread*136,635,669+spread*431,229+spread*91,pulse(t,201,4,22),0,1,'finish');
-  drawSprite(sprite,1,Math.abs(pose)-1,3.2);
+  if(!MotionPreview.cinematic(sprite,OnionKnightMotionPreview.limit(t,job),1,3.2)){
+   drawSprite(sprite,1,Math.abs(pose)-1,3.2);
+  }
   target(opponent,tx,ty-hit*14,-.13-hit*.34+ease((t-196)/26)*1.35,2.55);
   for(const [i,h] of hits.entries()){
    const slot=[0,0,1,1,2,2,3][i];
