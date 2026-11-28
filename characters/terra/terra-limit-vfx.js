@@ -39,7 +39,9 @@ const TerraLimitVFX=(()=>{
   const change=Math.max(shift*(alreadyInTrance?.55:1),returnGlow);
   spell(0,x,y-244,mix(528,629,change),mix(617,786,change),change);
   art.glow(1,x,y-123,450,440,change*.43);
-  drawSprite(sprite,1,Math.abs(pose)-1,3.1);
+  if(!MotionPreview.cinematic(sprite,TerraMotionPreview.limit(t,terraTrans(sprite)),1,3.1)){
+   drawSprite(sprite,1,Math.abs(pose)-1,3.1);
+  }
   target(opponent,tx,ty-impact*18,-.08-impact*.31+ease((t-207)/27)*1.39,2.6);
   for(const [i,hit] of hits.entries()){
    const slot=[0,1,2,3,0,3][i],power=pulse(t,hit,slot===1?6:4,10);
