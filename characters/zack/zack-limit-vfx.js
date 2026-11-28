@@ -26,7 +26,9 @@ const ZackLimitVFX=(()=>{
   art.strike(1,x+252+sweep*326,y-31,664+sweep*513,251+sweep*51,groundShock,.015,1,'finish');
   art.glow(0,x+108,y-140,520,284,pulse(t,191,15,6)*.69,-.41);
   const sprite={...attacker,x,y,face:1,attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,pose-1,3.05);
+  if(!MotionPreview.cinematic(sprite,ZackMotionPreview.limit(t),1,3.05)){
+   drawSprite(sprite,1,pose-1,3.05);
+  }
   target(opponent,tx,ty-impact*15,-.12-impact*.39-ease((t-191)/27)*1.31,2.55);
   art.strike(0,bladeX,bladeY,680+sweep*428,440+sweep*102,finish,-.17,1,'finish');
   for(const [i,hit] of hits.entries()){
