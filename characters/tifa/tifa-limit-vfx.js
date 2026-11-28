@@ -45,7 +45,9 @@ const TifaLimitVFX=(()=>{
   const wave=pulse(t,198,5,28);
   finishArt(2,gloveX+mix(250,617,travel),y-48,mix(640,1370,travel),mix(590,775,travel),wave*.78,-.018);
   const sprite={...attacker,x,y,face:Math.sign(pose),attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,Math.abs(pose)-1,3.2);
+  if(!MotionPreview.cinematic(sprite,TifaMotionPreview.limit(t),1,3.2)){
+   drawSprite(sprite,1,Math.abs(pose)-1,3.2);
+  }
   target(opponent,tx,ty-impact*13,-.07-impact*.38-ease((t-196)/35)*1.36,2.9);
   for(const [index,hit] of [50,66,83,101,121,141].entries()){
    const angle=[0,.2,-.78,-.3,.82,.36][index];

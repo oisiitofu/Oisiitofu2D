@@ -33,8 +33,13 @@ async function main(){
    attack(cast,'dragon');
    cast.timer=7;
    const attackReady=MotionPreview.draw(cast,1,null,1);
+   const aerial=terraFixture(job,1,0);
+   aerial.grounded=false;
+   attack(aerial,'fair');
+   aerial.timer=3;
+   const aerialReady=MotionPreview.draw(aerial,1,null,1);
    const limitReady=MotionPreview.cinematic(probe,TerraMotionPreview.limit(55,Boolean(job)),1,3.2);
-   return stateReady&&attackReady&&limitReady;
+   return stateReady&&attackReady&&aerialReady&&limitReady;
   }),null,{timeout:30000});
 
   const result=await page.evaluate(async()=>{
