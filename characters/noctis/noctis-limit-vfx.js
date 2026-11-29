@@ -42,7 +42,7 @@ const NoctisLimitVFX=(()=>{
   }
   art.strike(2,focusX+126+spread*158,626,685+spread*351,245,pulse(t,201,4,25),-.04,1,'finish');
   const sprite={...attacker,x,y,face:Math.sign(pose),attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,Math.abs(pose)-1,3.16);
+  if(!MotionPreview.cinematic(sprite,NoctisMotionPreview.limit(t),1,3.16))drawSprite(sprite,1,Math.abs(pose)-1,3.16);
   target(opponent,tx,ty-hit*12,-.08-hit*.34-ease((t-196)/27)*1.38,2.56);
   for(const [i,h] of hits.entries()){
    const slot=i%2===0?0:2;
