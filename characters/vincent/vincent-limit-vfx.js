@@ -34,10 +34,12 @@ const VincentLimitVFX=(()=>{
   const chaos=t>=92&&t<232;
   const frame=chaos?Math.max(44,pose-1):t<92?Math.min(43,pose-1):0;
   const sprite={...attacker,x,y,face:frame===41||frame===42?-1:1,attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
+  const preview=VincentMotionPreview.limit(t);
   if(chaos){
    ctx.save();ctx.shadowColor='#a5adff';ctx.shadowBlur=11+shift*21;
-   drawSprite(sprite,1,frame,3.55);ctx.restore();
-  }else drawSprite(sprite,1,frame,3.15);
+   if(!MotionPreview.cinematic(sprite,preview,1,3.55))drawSprite(sprite,1,frame,3.55);
+   ctx.restore();
+  }else if(!MotionPreview.cinematic(sprite,preview,1,3.15))drawSprite(sprite,1,frame,3.15);
   target(opponent,tx,ty-impact*11,-.13-impact*.34-ease((t-206)/29)*1.35,2.55);
   for(const [i,hit] of hits.entries()){
    const power=pulse(t,hit,4,8);
