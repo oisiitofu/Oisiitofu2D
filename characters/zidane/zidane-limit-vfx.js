@@ -35,7 +35,7 @@ const ZidaneLimitVFX=(()=>{
   art.strike(2,crossX+90,642,632+spread*479,210+spread*47,pulse(t,200,4,23),0,1,'finish');
   art.strike(0,crossX-37,crossY-40,632+spread*284,525+spread*150,pulse(t,190,3,19),-.035,1,'finish');
   const sprite={...attacker,x,y,face:Math.sign(pose),attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,Math.abs(pose)-1,3.1);
+  if(!MotionPreview.cinematic(sprite,ZidaneMotionPreview.limit(t),1,3.1))drawSprite(sprite,1,Math.abs(pose)-1,3.1);
   target(opponent,tx,ty-impact*13,-.11-impact*.33-ease((t-195)/28)*1.33,2.55);
   for(const [i,hit] of hits.entries()){
    art.strike(i===2?2:i%2,tx-21,ty-108,383+i*12,301,pulse(t,hit,4,9),[-.17,.37,-.57,.92,-.81,.49][i]);
