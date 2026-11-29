@@ -33,7 +33,7 @@ const HydaelynLimitVFX=(()=>{
   art.strike(1,focusX+spread*69,629,695+spread*559,223+spread*88,pulse(t,213,4,23),0,1,'finish');
   art.strike(3,focusX+111,focusY-210,288,412,pulse(t,209,3,11),.13,1,'finish');
   const sprite={...attacker,x,y,face:Math.sign(pose),attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,Math.abs(pose)-1,2.68);
+  if(!MotionPreview.cinematic(sprite,HydaelynMotionPreview.limit(t),1,2.68))drawSprite(sprite,1,Math.abs(pose)-1,2.68);
   target(opponent,tx,ty-hit*15,-.13-hit*.33-ease((t-209)/28)*1.44,2.46);
   for(const [i,h] of hits.entries()){
    const slot=[0,0,1,2,0,2][i],direction=i===2||i===3||i===4?-1:1;
