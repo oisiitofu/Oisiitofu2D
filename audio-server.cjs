@@ -3,7 +3,8 @@ const fs=require('node:fs'),path=require('node:path');
 const stages=require('./stage-data.js').stages.map(({id,name,folder})=>({id,name,folder}));
 const locations=[...stages,{id:'menu',name:'タイトル・キャラ選択',folder:'menu'},{id:'victory',name:'勝利画面',folder:'victory'}];
 const mime={'.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4','.aac':'audio/aac','.flac':'audio/flac'};
-const assignments=new Map(require('./stage-bgm-assignments.json').flatMap(({folder,file,stages})=>stages.map(id=>[id,{folder,file}])));
+const {tracks:stageMusic,generated}=require('./stage-bgm-assignments.json');
+const assignments=new Map(stageMusic.flatMap(({folder,file,stages})=>stages.map(id=>[id,{folder,file}])));
 function tracksIn(root,folder){
  const dir=path.join(root,'assets/audio/bgm',folder);
  let files=[];
@@ -15,9 +16,10 @@ function stagePlaylist(id,tracks,sourceTracks){
  const assignment=assignments.get(id);
  if(!assignment)return tracks;
  const {folder,file}=assignment;
- const preferred=tracks.find(track=>track.name===file)??sourceTracks(folder).find(track=>track.name===file);
- if(!preferred)return tracks;
- return [preferred,...tracks.filter(track=>track.name!==file&&track.name.toLowerCase()!=='_default.wav')].slice(0,512);
+ const available=tracks.filter(track=>track.name!==generated[id]);
+ const preferred=available.find(track=>track.name===file)??sourceTracks(folder).find(track=>track.name===file);
+ if(!preferred)return available;
+ return [preferred,...available.filter(track=>track.name!==file&&track.name.toLowerCase()!=='_default.wav')].slice(0,512);
 }
 function manifest(root,id){
  const stage=locations.find(s=>s.id===id);
