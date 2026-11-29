@@ -44,7 +44,7 @@ const YuffieLimitVFX=(()=>{
   edge(1,loopX,loopY,367,315,arc*.77,-t*.09);
   blade(loopX,loopY,t,arc,191);
   const sprite={...attacker,x,y,face:1,attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,pose-1,3.2);
+  if(!MotionPreview.cinematic(sprite,YuffieMotionPreview.limit(t),1,3.2))drawSprite(sprite,1,pose-1,3.2);
   target(opponent,tx,ty-impact*15,-.1-impact*.33-ease((t-199)/28)*1.34,2.55);
   for(const [i,hit] of hits.entries()){
    art.strike(i%3,tx-18,ty-119,365+i*17,278,pulse(t,hit,5,8),[.15,-.46,.53,-1.05,.48,-.16][i]);
