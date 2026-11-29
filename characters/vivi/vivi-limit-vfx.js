@@ -42,7 +42,7 @@ const ViviLimitVFX=(()=>{
   art.glow(3,impactX,ground-48,758,221,finish*.46);
   finishArt(3,impactX,ground-13,mix(438,1350,spread),mix(326,560,spread),shock*.87,.025);
   const sprite={...attacker,x,y,face:1,attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,pose,3.15);
+  if(!MotionPreview.cinematic(sprite,ViviMotionPreview.limit(t),1,3.15))drawSprite(sprite,1,pose,3.15);
   target(opponent,tx,ty-impact*12,-.07-impact*.35-ease((t-207)/31)*1.36,2.6);
   for(const [index,hit] of hits.entries()){
    const kind=index%3,lead=kind===0?13:kind===1?5:3;
