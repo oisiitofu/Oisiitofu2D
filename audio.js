@@ -5,6 +5,7 @@ const GameAudio=(()=>{
  const specials={lid:{dragon:'hammer',dash:'engine',rise:'rocket',gale:'earth',airDrop:'earth'},dragoon:{dragon:'thunder',dash:'spear',rise:'wind',gale:'shield'},isaac:{dragon:'earth',dash:'wind',rise:'earth',gale:'earth'},ulgrim:{dragon:'sword',dash:'dark',rise:'sword',gale:'shield'},chiikawa:{dragon:'staff',dash:'punch',rise:'staff',gale:'earth'},chocobo:{dragon:'fire',dash:'wing',rise:'wind',gale:'dark'},monokuma:{dragon:'boomerang',dash:'engine',rise:'rocket',gale:'dark'},riki:{dragon:'fire',dash:'claw',rise:'wind',gale:'dark'},roxas:{dragon:'light',dash:'sword',rise:'light',gale:'light'},twob:{dragon:'gun',dash:'sword',rise:'wind',gale:'light'},okami:{dragon:'claw',dash:'wind',rise:'wind',gale:'water'},gundam:{dragon:'beam',dash:'chain',rise:'rocket',gale:'explosion'},vivi:{dragon:'fire',dash:'fire',rise:'wind',gale:'dark'},zero:{dragon:'beam',dash:'saber',rise:'chain',gale:'boomerang'},rin:{dragon:'wind',dash:'sword',rise:'wind',gale:'sword'},nia:{dragon:'water',dash:'sword',rise:'wind',gale:'water'},lightning:{dragon:'dark',dash:'sword',rise:'thunder',gale:'light'},colette:{dragon:'boomerang',dash:'sword',rise:'light',gale:'hammer'},rean:{dragon:'fire',dash:'sword',rise:'sword',gale:'dark',demonFinish:'fire'},estelle:{dragon:'staff',dash:'spear',rise:'wind',gale:'staff',sideLift:'staff',sideFinish:'staff'},noctis:{dragon:'light',dash:'sword',warpStrike:'sword',rise:'light',gale:'fire'},clive:{dragon:'light',dash:'fire',rise:'wind',gale:'thunder',sideSlash:'sword',sideMagic:'light',sideBackstep:'wind',garudaWheel:'wind',airPile:'thunder',pileLanding:'thunder',magicBurst:'light'},makoto:{dragon:'fire',dash:'ice',rise:'wind',gale:'ice'},neku:{dragon:'fire',dash:'dark',rise:'light',gale:'thunder',psyThrow:'earth',psyReel:'punch'},narukami:{dragon:'wind',dash:'chain',chainSlash:'sword',rise:'sword',gale:'light'},naegi:{dragon:'light',dash:'light',debateFinish:'light',rise:'wind',gale:'light'}};
  let context=null,master=null,seBus=null,bgmBus=null,bank=null,loading=null,seed=271828,mutedAudio=false,generation=0,desired=false,playPending=false,retryAt=0,currentStage=null,trackList=[],trackIndex=0,lastState=null,footTimes=new Map(),lastCue=new Map();
  const buffers=new Map(),pending=new Map(),voices=new Set(),stageRounds=new Map(),bgm=new Audio();bgm.loop=true;bgm.preload='auto';
+ let trackLoad=null,trackObjectUrl=null;
  let levels={master:1,bgm:.25,se:.72};try{const saved=JSON.parse(localStorage.getItem('tofu-audio-v1'));for(const key of ['master','bgm','se'])if(Number.isFinite(saved?.[key]))levels[key]=Math.max(0,Math.min(1,saved[key]));}catch{}
  let lastAudibleMaster=levels.master||1;
  const diagnostics={played:0,dropped:0,missing:0,last:'',counts:{},bgmError:'',lastStrike:null};
@@ -48,18 +49,50 @@ const GameAudio=(()=>{
  function movement(f){if(!f.grounded||f.hitlag||f.respawn||!['Walk','Run'].includes(f.mode)||Math.abs(f.vx)<.8)return;const period=f.mode==='Walk'?20:12,last=footTimes.get(f.id)??-100;if(frame-last>=period){footTimes.set(f.id,frame);cue('footstep',f.character.weight>=105?.4:.23,f,{rate:f.character.weight<82?1.16:.95,interval:0});}}
  function legacy(type,power=1,f=null){const aliases={swing:'slash-light',hit:'punch-heavy',guard:'shield-hit','impact-heavy':'punch-heavy','sword-hit-light':'sword-hit',power:'charge'};cue(aliases[type]||type,power,f,{ui:['menu','countdown','go','ko'].includes(type),impact:type==='hit'||type==='ko'});}
  async function begin(stage){stop();footTimes.clear();currentStage=String(stage);const token=++generation;try{const res=await fetch('/api/audio/bgm?stage='+encodeURIComponent(currentStage),{cache:'no-store'});if(!res.ok)throw Error('BGM list');const data=await res.json();if(token!==generation)return;trackList=data.tracks;trackIndex=trackList.length?(stageRounds.get(currentStage)||0)%trackList.length:0;stageRounds.set(currentStage,trackIndex+1);diagnostics.bgmError='';if(trackList.length)setTrack();}catch{if(token===generation)diagnostics.bgmError='BGM一覧を読み込めませんでした';}}
- function setTrack(){bgm.src=trackList[trackIndex].url;bgm.loop=true;bgm.load();playPending=false;retryAt=0;sync();}
- function stop(){generation++;desired=false;playPending=false;trackList=[];bgm.pause();bgm.removeAttribute('src');bgm.load();stopVoices();}
+ function clearTrack(){
+  trackLoad?.abort();trackLoad=null;playPending=false;
+  bgm.pause();bgm.removeAttribute('src');bgm.load();
+  if(trackObjectUrl){URL.revokeObjectURL(trackObjectUrl);trackObjectUrl=null;}
+ }
+ function trackError(){
+  if(!trackList.length)return;
+  diagnostics.bgmError='再生できないBGM: '+trackList[trackIndex].name;
+  trackList.splice(trackIndex,1);
+  if(trackList.length){trackIndex%=trackList.length;void setTrack();}
+  else clearTrack();
+ }
+ async function setTrack(){
+  clearTrack();
+  const track=trackList[trackIndex],load=new AbortController();
+  trackLoad=load;
+  try{
+   if(track.parts?.length){
+    const chunks=await Promise.all(track.parts.map(async url=>{
+     const response=await fetch(url,{signal:load.signal});
+     if(!response.ok)throw Error('BGM '+response.status);
+     return response.blob();
+    }));
+    if(trackLoad!==load)return;
+    trackObjectUrl=URL.createObjectURL(new Blob(chunks,{type:track.mime}));
+   }
+   const src=trackObjectUrl||track.url;
+   if(!src)throw Error('BGM source');
+   bgm.src=src;bgm.loop=true;bgm.load();retryAt=0;sync();
+  }catch{
+   if(trackLoad===load)trackError();
+  }
+ }
+ function stop(){generation++;desired=false;trackList=[];clearTrack();stopVoices();}
  function sync(){if(typeof state==='undefined')return;
   if(lastState!==state){lastState=state;if(state==='menu')void begin('menu');else if(state==='result')void begin('victory');if(state==='pause')stopVoices();}
   const should=(state==='menu'&&currentStage==='menu'||state==='battle'&&currentStage!=='menu'&&currentStage!=='victory'&&countdown===0||state==='result'&&currentStage==='victory')&&!mutedAudio&&!document.hidden&&context?.state==='running';
-  desired=should;if(!should){if(!bgm.paused)bgm.pause();return;}if(trackList.length&&bgm.paused&&!playPending&&performance.now()>=retryAt){playPending=true;void bgm.play().then(()=>{playPending=false;if(!desired)bgm.pause();}).catch(e=>{playPending=false;retryAt=performance.now()+750;if(e.name==='NotAllowedError')diagnostics.bgmError='音声を有効にするには画面をクリックしてください';});}}
+  desired=should;if(!should){if(!bgm.paused)bgm.pause();return;}if(bgm.hasAttribute('src')&&bgm.paused&&!playPending&&performance.now()>=retryAt){const load=trackLoad;playPending=true;void bgm.play().then(()=>{if(trackLoad!==load)return;playPending=false;if(!desired)bgm.pause();}).catch(e=>{if(trackLoad!==load)return;playPending=false;retryAt=performance.now()+750;if(e.name==='NotAllowedError')diagnostics.bgmError='音声を有効にするには画面をクリックしてください';});}}
  function cinematic(kind){if(kind==='victory')return;if(mutedAudio)return;const c=ensure();if(!c)return;const now=c.currentTime,notes=kind==='victory'?[523.25,659.25,783.99,1046.5]:[1308,1960,2616];notes.forEach((frequency,n)=>{const o=c.createOscillator(),g=c.createGain(),start=now+n*(kind==='victory'?.075:.018);o.type=kind==='victory'?'triangle':'sine';o.frequency.setValueAtTime(frequency,start);if(kind!=='victory')o.frequency.exponentialRampToValueAtTime(frequency*.42,start+.28);g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(kind==='victory'?.12:.08,start+.008);g.gain.exponentialRampToValueAtTime(.001,start+(kind==='victory'?.85:.3));o.connect(g);g.connect(seBus);o.start(start);o.stop(start+1);o.onended=()=>{o.disconnect();g.disconnect();};});}
  function renderMute(){const button=document.querySelector('#sound'),silent=mutedAudio||levels.master===0;if(!button)return;button.classList.toggle('is-muted',silent);button.setAttribute('aria-pressed',String(silent));button.setAttribute('aria-label',silent?'音声をオンにする':'ミュートにする');button.title=silent?'音声をオンにする (M)':'ミュートにする (M)';}
  function setMuted(value){mutedAudio=!!value;muted=mutedAudio;if(master&&context)master.gain.setTargetAtTime(mutedAudio?0:.82*levels.master,context.currentTime,.01);if(mutedAudio)stopVoices();renderMute();sync();}
  function toggleMuted(){if(mutedAudio||levels.master===0){if(levels.master===0)volume('master',lastAudibleMaster);setMuted(false);}else setMuted(true);}
  function renderVolume(key){const value=Math.round(levels[key]*100);document.querySelectorAll('[data-volume="'+key+'"]').forEach(el=>{el.value=String(value);el.style.setProperty('--volume-progress',value+'%');});document.querySelectorAll('[data-volume-value="'+key+'"]').forEach(el=>{el.textContent=value+'%';});}
  function volume(key,value){if(!['master','bgm','se'].includes(key)||!Number.isFinite(Number(value)))return;levels[key]=Math.max(0,Math.min(1,Number(value)));if(key==='master'&&levels.master>0){lastAudibleMaster=levels.master;if(mutedAudio)setMuted(false);}const bus=key==='master'?master:key==='bgm'?bgmBus:seBus;if(bus&&context){bus.gain.cancelScheduledValues(context.currentTime);bus.gain.setTargetAtTime(key==='master'?(mutedAudio?0:.82*levels.master):levels[key],context.currentTime,.015);}renderVolume(key);renderMute();try{localStorage.setItem('tofu-audio-v1',JSON.stringify(levels));}catch{}}
- function init(){renderMute();for(const key of ['master','bgm','se']){renderVolume(key);document.querySelectorAll('[data-volume="'+key+'"]').forEach(el=>el.oninput=()=>volume(key,Number(el.value)/100));}document.addEventListener('pointerdown',unlock,{capture:true});document.addEventListener('keydown',e=>{if(!e.repeat)unlock();},{capture:true});document.addEventListener('visibilitychange',sync);sync();bgm.addEventListener('error',()=>{if(!trackList.length)return;diagnostics.bgmError='再生できないBGM: '+trackList[trackIndex].name;trackList.splice(trackIndex,1);if(trackList.length){trackIndex%=trackList.length;setTrack();}else{desired=false;bgm.pause();}});}
+ function init(){renderMute();for(const key of ['master','bgm','se']){renderVolume(key);document.querySelectorAll('[data-volume="'+key+'"]').forEach(el=>el.oninput=()=>volume(key,Number(el.value)/100));}document.addEventListener('pointerdown',unlock,{capture:true});document.addEventListener('keydown',e=>{if(!e.repeat)unlock();},{capture:true});document.addEventListener('visibilitychange',sync);sync();bgm.addEventListener('error',()=>{if(bgm.error&&bgm.hasAttribute('src'))trackError();});}
  return{init,unlock,preload,begin,cinematic,stop,sync,setMuted,toggleMuted,volume,cue,legacy,strike,attackTick,stateCue,movement,family,nameFor,impactDescriptor,diagnostics,get context(){return context},get bgm(){return bgm},get levels(){return{...levels}},get gains(){return{master:master?.gain.value,bgm:bgmBus?.gain.value,se:seBus?.gain.value}},get bank(){return bank},get buffers(){return buffers},get voices(){return voices.size},get currentTrack(){return trackList[trackIndex]?.name||''},get currentStage(){return currentStage}};
 })();

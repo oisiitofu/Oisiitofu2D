@@ -2,6 +2,7 @@
 // Add completed releases here with their actual date/time; newest is rendered first.
 const HomeUpdates=(()=>{
  const entries=[
+  {"at":"2026-11-29T20:22:54+09:00","items":["タイトルとキャラ選択のBGMを修正し、テストモードを詳細設定に移しました。"]},
   {"at":"2026-11-29T12:49:29+09:00","items":["ノクティスの全技とワープ派生に中割りを追加しました。"]},
   {"at":"2026-11-29T12:46:22+09:00","items":["ハイデリンの全技とクリスタル連携に中割りを追加しました。"]},
   {"at":"2026-11-29T12:38:45+09:00","items":["ララフェルの全技とリミットブレイクに中割りを追加しました。"]},

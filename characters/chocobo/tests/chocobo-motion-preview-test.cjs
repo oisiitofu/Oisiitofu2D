@@ -14,17 +14,18 @@ async function main(){
   await page.goto(gameUrl);
   await page.waitForFunction(()=>AstralEdge.assetsLoaded);
   await page.click('#enter-training');
-  const toggle=page.locator('#roster-motion-preview');
   const detailed=page.locator('#motion-preview-enabled');
-  assert(await toggle.isVisible());
-  assert.equal(await toggle.isChecked(),false);
-  await toggle.check();
+  assert.equal(await page.locator('#roster-motion-preview').count(),0);
+  await page.locator('.roster-toolbar .open-settings').click();
+  assert.equal(await detailed.isChecked(),false);
+  await detailed.check();
+  await page.click('#close-settings');
   await page.locator('.roster-toolbar .open-settings').click();
   assert(await detailed.isChecked());
   await detailed.uncheck();
+  assert.equal(await detailed.isChecked(),false);
+  await detailed.check();
   await page.click('#close-settings');
-  assert.equal(await toggle.isChecked(),false);
-  await toggle.check();
   await page.locator('.fighter-card[data-id="chocobo"]').click();
   await page.click('#start');
   await page.waitForFunction(()=>state==='battle'&&training&&!countdown);
@@ -134,15 +135,14 @@ async function main(){
   await mobile.waitForFunction(()=>AstralEdge.assetsLoaded);
   await mobile.click('#touch-toggle');
   await mobile.click('#enter-training');
-  await mobile.check('#roster-motion-preview');
   for(const viewport of [{width:844,height:390},{width:390,height:844}]){
    await mobile.setViewportSize(viewport);
-   assert(await mobile.locator('#roster-motion-preview').isVisible());
-   const fits=await mobile.locator('.roster-motion-preview').evaluate(label=>{
-    const rect=label.getBoundingClientRect(),toolbar=label.parentElement.getBoundingClientRect();
-    return rect.right<=Math.min(toolbar.right+1,innerWidth)&&rect.bottom<=toolbar.bottom+1;
-   });
-   assert(fits,'touch selector checkbox fits '+viewport.width);
+   await mobile.locator('.roster-toolbar .open-settings').click();
+   const checkbox=mobile.locator('#settings #motion-preview-enabled');
+   await checkbox.check();
+   assert(await checkbox.isChecked());
+   await checkbox.uncheck();
+   await mobile.click('#close-settings');
   }
   console.log('Chocobo preview',result);
  }finally{await browser.close();}

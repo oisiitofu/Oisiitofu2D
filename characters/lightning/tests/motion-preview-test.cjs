@@ -12,7 +12,9 @@ async function main(){
   await page.goto(process.env.GAME_URL||'http://127.0.0.1:4251');
   await page.waitForFunction(()=>AstralEdge.assetsLoaded);
   await page.click('#enter-training');
-  await page.check('#roster-motion-preview');
+  await page.locator('.roster-toolbar .open-settings').click();
+  await page.check('#motion-preview-enabled');
+  await page.click('#close-settings');
   await page.locator('.fighter-card[data-id="lightning"]').click();
   await page.click('#start');
   await page.waitForFunction(()=>state==='battle'&&training&&!countdown);

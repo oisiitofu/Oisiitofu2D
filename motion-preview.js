@@ -12,11 +12,9 @@ const MotionPreview=(()=>{
   const section=document.createElement('section');
   section.className='accessibility-settings';
   section.setAttribute('aria-labelledby','motion-preview-title');
-  section.innerHTML='<h3 id="motion-preview-title">モーションテスト</h3><label class="access-symbols"><input type="checkbox" id="motion-preview-enabled"> トレーニングで中割りを表示する</label><p id="motion-preview-status" role="status"></p>';
+  section.innerHTML='<h3 id="motion-preview-title">テストモード</h3><label class="access-symbols"><input type="checkbox" id="motion-preview-enabled"> トレーニングで中割りを表示する</label><p id="motion-preview-status" role="status"></p>';
   document.querySelector('#settings .sound-settings').before(section);
   const toggle=section.querySelector('input');
-  const rosterToggle=document.querySelector('#roster-motion-preview');
-  const toggles=[toggle,rosterToggle];
   status=section.querySelector('[role=status]');
   const names=Roster.selectable.filter(f=>profiles.has(f.id)).map(f=>{
    const profile=profiles.get(f.id);
@@ -28,7 +26,6 @@ const MotionPreview=(()=>{
   status.textContent=availability;
   function change(event){
    enabled=event.target.checked;
-   for(const control of toggles)control.checked=enabled;
    for(const profile of profiles.values()){
     for(const [src,entry] of profile.images){
      if(!entry.failed)continue;
@@ -39,10 +36,8 @@ const MotionPreview=(()=>{
    status.textContent=availability;
    if(training&&state==='pause')render();
   }
-  for(const control of toggles){
-   control.checked=enabled;
-   control.addEventListener('change',change);
-  }
+  toggle.checked=enabled;
+  toggle.addEventListener('change',change);
  }
 
  function preload(profile){
