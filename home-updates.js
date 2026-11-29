@@ -2,6 +2,7 @@
 // Add completed releases here with their actual date/time; newest is rendered first.
 const HomeUpdates=(()=>{
  const entries=[
+  {"at":"2026-11-29T11:55:50+09:00","items":["エアリスの全技と固有派生に中割りを追加しました。"]},
   {"at":"2026-11-29T01:12:07+09:00","items":["ザックスの全技と固有派生に中割りを追加しました。"]},
   {"at":"2026-11-29T01:05:07+09:00","items":["ティファの全技と移動に中割りを追加しました。"]},
   {"at":"2026-11-29T01:02:02+09:00","items":["ティナの通常とトランスに中割りを追加しました。"]},

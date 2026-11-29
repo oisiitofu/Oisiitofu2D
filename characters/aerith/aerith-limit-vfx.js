@@ -42,7 +42,7 @@ const AerithLimitVFX=(()=>{
   art.glow(1,fromX,fromY,274,279,gather*.73);
   art.glow(3,tx+120+travel*190,ty-107+travel*47,530+travel*390,362,finish*.41,angle);
   const sprite={...attacker,x,y,face:1,attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,pose-1,3.05);
+  if(!MotionPreview.cinematic(sprite,AerithMotionPreview.limit(t),1,3.05))drawSprite(sprite,1,pose-1,3.05);
   target(opponent,tx,ty-impact*13,-.08-impact*.32-ease((t-202)/27)*1.32,2.55);
   for(const [i,hit] of hits.entries()){
    const [fromX,fromY]=circles[Math.min(2,Math.floor(i/2))],flight=ease((t-hit+10)/10);
