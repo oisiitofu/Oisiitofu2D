@@ -2,6 +2,7 @@
 // Add completed releases here with their actual date/time; newest is rendered first.
 const HomeUpdates=(()=>{
  const entries=[
+  {"at":"2026-11-29T12:38:45+09:00","items":["ララフェルの全技とリミットブレイクに中割りを追加しました。"]},
   {"at":"2026-11-29T12:32:51+09:00","items":["ライトニングの全技とパラダイムシフトに中割りを追加しました。"]},
   {"at":"2026-11-29T12:29:53+09:00","items":["ティーダの全技と固有派生に中割りを追加しました。"]},
   {"at":"2026-11-29T12:21:20+09:00","items":["ビビの全技と魔法の動きに中割りを追加しました。"]},

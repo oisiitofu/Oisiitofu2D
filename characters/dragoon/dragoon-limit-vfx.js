@@ -143,7 +143,7 @@ const DragoonLimitVFX=(()=>{
    ctx.restore();
   }
  }
- function draw({target,face,time}){
+ function draw({attacker,target,face,time}){
   const t=DragoonLimitProfile.shotTime(time);
   const [,x,y,tx,ty,cx,cy,z,roll,index]=cameraAt(t);
   const last=impacts.findLast(f=>f<=t)??-100,age=t-last,shock=clamp01(1-age/13);
@@ -163,7 +163,9 @@ const DragoonLimitVFX=(()=>{
   if(t>=194&&t<204)stamp(1,x-38,y-150,660,275,.88,.91);
   targetSprite(target,tx,ty,t,shock);
   if(t>=29&&t<155&&move>.12)fighter(x-40,y+12,index,.18,222);
-  fighter(x,y,index,1);
+  const preview=DragoonMotionPreview.limit(t);
+  const sprite={...attacker,x,y,face:1,inv:0,intangible:0};
+  if(!MotionPreview.cinematic(sprite,preview,1,3.15))fighter(x,y,index,1);
   if(last<100&&shock>0)stamp(0,tx-28,ty-97,300+100*(1-shock),170,shock*.92,last===51?-.74:.09);
   if(last===153&&shock>0)stamp(3,tx-82,ty+8,590,245,shock*.84);
   if(t>=203){
