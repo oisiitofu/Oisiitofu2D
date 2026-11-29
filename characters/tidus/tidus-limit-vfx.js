@@ -29,7 +29,7 @@ const TidusLimitVFX=(()=>{
   const waveWidth=650+spread*513,waveHeight=442+spread*202;
   art.strike(1,impactX+waveWidth*.40,impactY+76-waveHeight*.42,waveWidth,waveHeight,finish,-.075,1,'finish');
   const sprite={...attacker,x,y,face:1,attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,t>=191&&t<196?57:pose-1,3.12);
+  if(!MotionPreview.cinematic(sprite,TidusMotionPreview.limit(t),1,3.12))drawSprite(sprite,1,t>=191&&t<196?57:pose-1,3.12);
   target(opponent,tx,ty-hit*13,-.13-hit*.33-ease((t-200)/29)*1.35,2.52);
   for(const [i,h] of hits.entries()){
    const slot=i%3;
