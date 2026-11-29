@@ -4,7 +4,9 @@ const {chromium}=require('playwright');
  const browser=await chromium.launch({headless:true,channel:'msedge'}),page=await browser.newPage({viewport:{width:1440,height:1300}}),errors=[];
  page.on('pageerror',e=>errors.push(e.stack));page.setDefaultTimeout(60000);
  await page.goto('http://localhost:4173');await page.waitForFunction(()=>AstralEdge.assetsLoaded);
- await page.click('#enter-training');await page.click('[data-id="lightning"]');await page.screenshot({path:'characters/lightning/previews/lightning-roster-preview.png'});await page.click('#start');
+ await page.click('#enter-training');await page.click('[data-id="lightning"]');
+ await page.click('#select-cpu');await page.click('[data-id="lightning"]');await page.click('#select-player');
+ await page.screenshot({path:'characters/lightning/previews/lightning-roster-preview.png'});await page.click('#start');await page.waitForFunction(()=>state==='battle'&&training&&!countdown);
  const checks=await page.evaluate(()=>{
   const out=[],check=(name,pass,detail)=>out.push({name,pass:!!pass,...(!pass?{detail}:{})}),reset=()=>{resetTraining();return fighters;},tick=(f,n=1,i={})=>{for(let j=0;j<n;j++){frame++;updateFighter(f,{...emptyInput(),...i});}},shift=f=>{attack(f,'gale');f.timer=8;LightningRules.action(f);};
   let[f,o]=reset();check('Lightning selected',f.characterId==='lightning'&&f.character.weight===94);
@@ -16,7 +18,7 @@ const {chromium}=require('playwright');
   shift(f);check('Medic heals two percent',f.paradigm===2&&f.damage===38);shift(f);check('Commando selected',f.paradigm===0&&f.paradigmReady);const base=LightningMoves.heavy.damage;attack(f,'heavy');check('Commando boosts next strike',Math.abs(f.attack.damage-base*1.2)<.001&&!f.paradigmReady&&LightningMoves.heavy.damage===base);attack(f,'heavy');check('Commando boost once',f.attack.damage===base);shift(f);shift(f);check('Medic cooldown',f.damage===38);frame+=300;shift(f);shift(f);shift(f);check('Medic cooldown expires',f.damage===36);frame+=300;f.damage=1;shift(f);shift(f);shift(f);check('Medic clamps zero',f.damage===0);
   [f,o]=reset();attack(f,'dash');f.timer=12;f.buffer={key:'special',x:1,y:0,frames:8};advanceAttack(f,emptyInput());check('side second stage',f.attack.type==='side2');f.timer=8;f.buffer={key:'special',x:1,y:0,frames:8};advanceAttack(f,emptyInput());check('side final stage',f.attack.type==='side3');[f,o]=reset();attack(f,'dash');tick(f,13,{specialHeld:true});check('hold does not chain',f.attack?.type==='dash');
   [f,o]=reset();attack(f,'rise');tick(f,7);check('Launch Drive rises',f.vy<0&&!f.grounded&&f.recovered);tick(f,15);tick(f,1,{jab:true});check('recovery to aerial attack',f.attack?.type==='air');check('no repeat recovery',!attack(f,'rise'));
-  $('#cpu-character').value='lightning';resetTraining();check('CPU selection',fighters[1].characterId==='lightning');$('#cpu-character').value='dragoon';[f,o]=reset();state='pause';
+  check('CPU selection',fighters[1].characterId==='lightning');[f,o]=reset();state='pause';
   for(const[id,a]of Object.entries(LightningMoves)){attack(f,id);f.timer=a.startupFrames-1;check(id+' no early collision',!attackBoxes(f).length);for(let t=1;t<=a.totalFrames;t++){f.timer=t;LightningVFX.draw(f);drawSprite(f);}f.timer=a.totalFrames+1;check(id+' no late collision',!attackBoxes(f).length);}
   check('frame guide',(renderFrameTable(movesFor(f)),$('#frame-rows').textContent.includes('パラダイムシフト')));
   resetTraining();[f,o]=fighters;f.x=620;o.x=1000;attack(f,'upsmash');f.timer=14;camera={x:720,y:425,z:1.09};render();return out;

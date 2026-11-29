@@ -28,7 +28,7 @@ const LightningLimitVFX=(()=>{
   art.strike(1,1249+spread*88,230,407+spread*224,851,finish,-.16,1,'finish');
   art.strike(2,1140+spread*138,612,590+spread*551,232+spread*146,pulse(t,182,5,20),.04,1,'finish');
   const sprite={...attacker,x,y,face:Math.sign(pose),attack:null,mode:'Idle',state:'idle',grounded:true,inv:0,intangible:0};
-  drawSprite(sprite,1,Math.abs(pose)-1,3.18);
+  if(!MotionPreview.cinematic(sprite,LightningMotionPreview.limit(t),1,3.18))drawSprite(sprite,1,Math.abs(pose)-1,3.18);
   target(opponent,tx,ty-hit*14,-.1-hit*.38-ease((t-179)/26)*1.35,2.55);
   for(const [i,h] of hits.entries()){
    const power=pulse(t,h,3,8);
