@@ -2,6 +2,7 @@
 // Add completed releases here with their actual date/time; newest is rendered first.
 const HomeUpdates=(()=>{
  const entries=[
+  {"at":"2026-12-12T01:10:06+09:00","items":["オンライン対戦でキャラやステージの画像が読み込めないことがある不具合を修正しました。"]},
   {"at":"2026-11-29T20:37:57+09:00","items":["追加ステージのBGMを既存曲に統一しました。"]},
   {"at":"2026-11-29T20:22:54+09:00","items":["タイトルとキャラ選択のBGMを修正し、テストモードを詳細設定に移しました。"]},
   {"at":"2026-11-29T12:49:29+09:00","items":["ノクティスの全技とワープ派生に中割りを追加しました。"]},

@@ -28,7 +28,10 @@ function cpu(f,o){const i=cpuRaw(f,o),p=platforms.find(p=>p.main);if(!f.grounded
 let matchPreparation=null;
 function matchArtPlayers(participants,squads={size:participants.squadSize||1,teams:participants.players.map(p=>p.team)}){return participants.players.map((p,n)=>({...p,character:squads.size>1?squads.teams[n][0]:p.character,team:squads.size>1?squads.teams[n]:undefined}));}
 let legacyScenePreparation=null;
-function legacyStageArt(){return legacyScenePreparation??=(async()=>{bg.src='assets/astral-sanctum.png';await Promise.all([bg.decode(),ArtLoader.platform().then(img=>{platformArt=img;})]);})().catch(error=>{legacyScenePreparation=null;throw error;});}
+function legacyStageArt(){return legacyScenePreparation??=Promise.all([
+ ArtLoader.decode('assets/astral-sanctum.png').then(img=>{bg=img;}),
+ ArtLoader.platform().then(img=>{platformArt=img;})
+]).catch(error=>{legacyScenePreparation=null;throw error;});}
 function stageArtPrepared(stage){return StageVisuals.prepared(stage)&&(!(typeof TouchControls!=='undefined'&&TouchControls.enabled)||!!StageArtData[StageCatalog.get(stage).theme]||!!(bg.naturalWidth&&platformArt));}
 function prepareMatchArt(players,stage,limitBreak=false){return Promise.all([LimitBreak.prepareArt(players,limitBreak),ArtLoader.prepare(players),StageVisuals.load(stage),typeof TouchControls!=='undefined'&&TouchControls.enabled&&!StageArtData[StageCatalog.get(stage).theme]?legacyStageArt():Promise.resolve(),BattlePresentation.load()]);}
 function start(prepared=null){if(!loaded)return;if(prepared?.artPrepared!==true&&!SquadBattle.valid()){$('#roster-selection-hint').textContent='編成内で同じキャラは選べません。出場枠を変更してください。';return;}if(prepared?.artPrepared!==true)prepared=null;if(matchPreparation&&!prepared)return matchPreparation;Roster.closePanels();if($('#battle-mode').value==='online'&&!Net.starting){Net.ready();return;}const participants=prepared?.participants||(Net.active?Net.config:BattlePlayers.config()),squads=prepared?.squads||(Net.active?{size:Net.config.squadSize||1,teams:Net.config.players.map(p=>p.team||[p.character])}:SquadBattle.config()),stage=prepared?.stage??(Net.active?Net.config.stage:StageCatalog.resolve(Roster.stageChoice())),artPlayers=matchArtPlayers(participants,squads);
@@ -234,8 +237,7 @@ async function load(){
  if(!await ArtLoader.init()){await loadRaw();return;}
  if(typeof TouchControls!=='undefined'&&TouchControls.enabled){markArtReady();return;}
  try{
-  bg.src='assets/astral-sanctum.png';
-  await Promise.all([bg.decode(),StageVisuals.load(),ArtLoader.platform().then(img=>{platformArt=img;})]);
+  await Promise.all([legacyStageArt(),StageVisuals.load()]);
   markArtReady();
  }catch(e){$('#loading').textContent='アートの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e);}
 }

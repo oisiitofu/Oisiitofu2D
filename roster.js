@@ -266,29 +266,57 @@ const Roster=(()=>{
  function select(id){if(!definitionFor(id))return;if(BattlePlayers.setCharacter(id))return;if(!SquadBattle.choose(id))return;if(target==='cpu'){$roster('cpu-character').value=id;$roster('cpu-character').dispatchEvent(new Event('change'));}else{chosen=id;refreshSelection();}}
  function setTarget(value,preserveSeat=false){if(!preserveSeat)return BattlePlayers.setSelection(value==='cpu'?1:0);target=value==='cpu'&&$roster('battle-mode').value!=='online'?'cpu':'player';refreshSelection();}
  function setColor(value){if(BattlePlayers.setColor(value))return;if(target==='cpu'){$roster('color2').value=String(value);$roster('color2').dispatchEvent(new Event('change'));}else{selected=value;selectionArt();}}
+ const displayedPortraits=new WeakMap();
+ function displayPortrait(img,url,fallback,srcset=''){
+  if(!url)return;
+  const previous=displayedPortraits.get(img);
+  if(previous?.url===url&&previous.srcset===srcset)return;
+  const request={url,srcset};displayedPortraits.set(img,request);
+  img.style.visibility='';
+  img.onerror=async()=>{
+   img.onerror=null;
+   const failed=img.currentSrc||new URL(url,document.baseURI).href;
+   let loaded;
+   try{loaded=await ArtLoader.decode(failed,{retry:true});}catch{}
+   for(const candidate of new Set([url,loaded?null:fallback?.()])){
+    if(loaded||displayedPortraits.get(img)!==request)break;
+    if(candidate&&new URL(candidate,document.baseURI).href!==failed)try{loaded=await ArtLoader.decode(candidate);}catch{}
+   }
+   if(displayedPortraits.get(img)!==request)return;
+   img.removeAttribute('srcset');
+   if(loaded)img.src=loaded.src;
+   else{img.style.visibility='hidden';img.removeAttribute('src');}
+  };
+  if(srcset)img.srcset=srcset;
+  else img.removeAttribute('srcset');
+  img.src=url;
+ }
  function cardArt(grid=$roster('fighter-grid'),cards=grid.querySelectorAll('.fighter-card:not([hidden])')){
   const single=cards.length===1;
   grid.classList.toggle('single-fighter',single);
   for(const card of cards){
    const img=card.querySelector('img');if(!img)continue;
-   const d=definitionFor(card.dataset.id),thumb=single?null:ArtLoader.thumbnail(d.id);
+   const d=definitionFor(card.dataset.id),thumb=ArtLoader.thumbnail(d.id);
    img.loading=single?'eager':'lazy';img.decoding='async';img.fetchPriority=single?'auto':'low';
-   if(thumb){
+   if(thumb&&!single){
     const sizes=Math.ceil(Math.max(img.clientWidth||140,img.clientHeight*thumb.aspect))+'px';
     if(img.sizes!==sizes)img.sizes=sizes;
-    if(img.srcset!==thumb.srcset)img.srcset=thumb.srcset;
    }else{
-    if(img.hasAttribute('srcset'))img.removeAttribute('srcset');
-    if(img.hasAttribute('sizes'))img.removeAttribute('sizes');
+    img.removeAttribute('sizes');
    }
-   const url=thumb?.src||ArtLoader.portrait(d.id,0,d.pose,!single);
-   if(url&&img.getAttribute('src')!==url)img.src=url;
+   if(thumb&&!single)displayPortrait(img,thumb.src,()=>ArtLoader.portrait(d.id,0,0,true),thumb.srcset);
+   else displayPortrait(img,ArtLoader.portrait(d.id,0,d.pose,!single),()=>thumb?.src);
   }
  }
  function artReady(){cardArt();selectionArt();}
  function selectionArt(){
-  const id=activeId(),color=activeColor(),d=definitionFor(id),url=id==='random'?randomPortrait:ArtLoader.portrait(id,color,d.pose,true),portrait=document.querySelector('#selected-portrait');if(url&&portrait.getAttribute('src')!==url)portrait.src=url;
-  document.querySelectorAll('[data-home-fighter]').forEach(el=>{if(typeof TouchControls!=='undefined'&&TouchControls.enabled){el.loading='lazy';el.decoding='async';el.fetchPriority='low';}const url=ArtLoader.portrait(el.dataset.homeFighter,0,0);if(url&&el.getAttribute('src')!==url)el.src=url;});document.querySelector('#costume-name').textContent=names[color];document.querySelectorAll('#swatches button').forEach((b,i)=>{b.classList.toggle('selected',i===color);b.setAttribute('aria-pressed',String(i===color));});for(const slot of ['player','cpu']){const id=slot==='player'?chosen:$roster('cpu-character').value,url=id==='random'?randomPortrait:ArtLoader.portrait(id,slot==='player'?selected:+$roster('color2').value,0,true),img=$roster('select-'+slot).querySelector('img');if(url&&img.getAttribute('src')!==url)img.src=url;}
+  const id=activeId(),color=activeColor(),d=definitionFor(id),url=id==='random'?randomPortrait:ArtLoader.portrait(id,color,d.pose,true),portrait=document.querySelector('#selected-portrait');displayPortrait(portrait,url,()=>ArtLoader.thumbnail(id,color)?.src);
+  document.querySelectorAll('[data-home-fighter]').forEach(el=>{if(typeof TouchControls!=='undefined'&&TouchControls.enabled){el.loading='lazy';el.decoding='async';el.fetchPriority='low';}const url=ArtLoader.portrait(el.dataset.homeFighter,0,0);if(url&&el.getAttribute('src')!==url)el.src=url;});document.querySelector('#costume-name').textContent=names[color];document.querySelectorAll('#swatches button').forEach((b,i)=>{b.classList.toggle('selected',i===color);b.setAttribute('aria-pressed',String(i===color));});
+  for(const slot of ['player','cpu']){
+   const id=slot==='player'?chosen:$roster('cpu-character').value,slotColor=slot==='player'?selected:+$roster('color2').value;
+   const url=id==='random'?randomPortrait:ArtLoader.portrait(id,slotColor,0,true);
+   displayPortrait($roster('select-'+slot).querySelector('img'),url,()=>ArtLoader.thumbnail(id,slotColor)?.src);
+  }
  }
  function summary(){const bingo=document.querySelector('#match-kind').value==='bingo'&&document.querySelector('#battle-mode').value==='online',startButton=document.querySelector('#start');if(startButton.dataset.bingo!==String(bingo)){startButton.dataset.bingo=String(bingo);startButton.innerHTML=bingo?'ビンゴカードから選ぶ <span>→</span>':'READY TO FIGHT <span>→</span>';}const online=document.querySelector('#battle-mode').value==='online',mode=document.querySelector('#battle-mode').selectedOptions[0].textContent,stage=document.querySelector('#stage').selectedOptions[0].textContent,cpu=document.querySelector('#cpu-character').selectedOptions[0].textContent;document.querySelector('#match-summary').textContent=mode+(document.querySelector('#match-kind').value==='bingo'&&document.querySelector('#battle-mode').value==='online'?' · ビンゴ対戦':'')+' · '+(SquadBattle.size()>1?(online?BattlePlayers.count()+'人 / ':'')+SquadBattle.size()+'キャラ団体戦':BattlePlayers.count()+'人 / '+($roster('battle-format').value==='teams'?'チーム戦・チームアタック'+(BattlePlayers.teamAttack()?'あり':'なし')+' / ':'')+BattlePlayers.stockCount()+'ストック')+(online||BattlePlayers.count()>2?'':' / '+cpu)+' / '+MatchRules.timeLabel(BattlePlayers.timeLimit())+' · '+stage;document.querySelector('#open-room').textContent=Net.code?'ROOM '+Net.code+(bingo?' · ビンゴカードを選ぶ →':' · 準備完了 / 参加者 →'):'ルームをつくる / 参加する →';refreshStages();}
  const stagePoolStorage='tofu-stage-random-excluded-v1';
@@ -352,7 +380,17 @@ const Roster=(()=>{
  }
  function loadStagePreviews(container){
   const images=container.querySelectorAll('[data-stage-preview]');
-  const load=image=>image.setAttribute(image.localName==='image'?'href':'src',image.dataset.stagePreview);
+  const load=image=>{
+   const attribute=image.localName==='image'?'href':'src',url=image.dataset.stagePreview;
+   image.addEventListener('error',async()=>{
+    try{const recovered=await ArtLoader.decode(url,{retry:true});image.setAttribute(attribute,recovered.src);}
+    catch{
+     if(attribute==='href')image.remove();
+     else image.outerHTML=stagePreview(StageCatalog.get(image.closest('[data-stage]').dataset.stage),null);
+    }
+   },{once:true});
+   image.setAttribute(attribute,url);
+  };
   if(typeof IntersectionObserver!=='function'){images.forEach(load);return;}
   const observer=new IntersectionObserver(entries=>{
    for(const entry of entries)if(entry.isIntersecting){

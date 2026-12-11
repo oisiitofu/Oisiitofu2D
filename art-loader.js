@@ -11,12 +11,35 @@ const ArtLoader=(()=>{
  function family(id){return ['agumon','greymon','metalgreymon','wargreymon','omegamon'].includes(id)?['agumon','greymon','metalgreymon','wargreymon','omegamon']:['hanajs','hanajk','hanajd'].includes(id)?['hanajs','hanajk','hanajd']:[id];}
  function requests(players){const wanted=new Map();for(const p of players)for(const root of[p.character,...(Array.isArray(p.team)?p.team:[])])for(const id of family(root)){if(!manifest?.characters[id])continue;if(!wanted.has(id))wanted.set(id,new Set());wanted.get(id).add(Number(p.color)||0);}return wanted;}
  function prepared(players){if(!manifest)return true;return [...requests(players)].every(([id,colors])=>resident.has(id)&&[...colors].every(c=>resident.get(id).warmed.has(c)));}
- async function prepare(players){if(!manifest)return;const jobs=[...requests(players)];async function warm([id,colors]){await load(id);const r=resident.get(id),a=characterArt[id];for(const color of colors){if(r.warmed.has(color))continue;for(let n=0;n<a.frames.length;n++){void a.tints[color][n];if(n%8===7)await new Promise(resolve=>setTimeout(resolve,0));}for(const im of a.effects)void im;for(const im of r.extra)void im;const e=manifest.characters[id],portrait=e.selectionPortraits?.[color]||e.portraits?.[color];if(portrait)hudImages.set(portrait,await image(portrait));if(e.presentationPortraits?.[color])presentationImages.set(id+':'+color,await image(e.presentationPortraits[color]));r.warmed.add(color);}}
+ async function prepare(players){if(!manifest)return;const jobs=[...requests(players)];async function warm([id,colors]){await load(id);const r=resident.get(id),a=characterArt[id];for(const color of colors){if(r.warmed.has(color))continue;for(let n=0;n<a.frames.length;n++){void a.tints[color][n];if(n%8===7)await new Promise(resolve=>setTimeout(resolve,0));}for(const im of a.effects)void im;for(const im of r.extra)void im;
+   const victory=manifest.characters[id].presentationPortraits?.[color];
+   await Promise.all([loadHudPortrait(id,color),victory&&image(victory).then(img=>presentationImages.set(id+':'+color,img),()=>{})]);
+   r.warmed.add(color);
+  }}
   if(mobile()){await Promise.all(Array.from({length:Math.min(2,jobs.length)},async()=>{while(jobs.length)await warm(jobs.shift());}));}else for(const job of jobs)await warm(job);
  }
  function retain(players){if(!manifest)return;const keep=requests(players);for(const[id,r]of resident){if(keep.has(id))continue;for(const c of r.surfaces){c.width=c.height=1;}for(const[color,url]of (manifest.characters[id].presentationPortraits||[]).entries()){presentationImages.delete(id+':'+color);images.delete(url);decodedImages.delete(url);}for(const url of r.urls){images.delete(url);decodedImages.delete(url);}resident.delete(id);describe(id);if(id==='dragoon'){spriteFrames=[];tints=[];}if(id==='isaac')IsaacVFX.loadFrames([]);}}
+ async function decode(url,{retry=false}={}){
+  const source=new URL(url,document.baseURI);
+  let failure;
+  for(const delay of [0,180,500]){
+   if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+   const img=new Image(),request=new URL(source);
+   if(mobile())img.fetchPriority='high';
+   // A new URL bypasses an intermediary's cached error response.
+   if(delay||retry)request.searchParams.set('art-retry',Date.now().toString(36)+'-'+delay);
+   let timer;
+   try{
+    img.src=request.href;
+    await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Image download timed out')),10000);})]);
+    return img;
+   }catch(error){failure=error;img.removeAttribute('src');}
+   finally{clearTimeout(timer);}
+  }
+  throw new Error('Could not load image: '+source.pathname,{cause:failure});
+ }
  async function image(url){
-  if(!images.has(url))images.set(url,(async()=>{const img=new Image();if(mobile())img.fetchPriority='high';img.src=url;await img.decode();decodedImages.set(url,img);return img;})().catch(e=>{images.delete(url);throw e;}));
+  if(!images.has(url))images.set(url,decode(url).then(img=>{decodedImages.set(url,img);return img;}).catch(e=>{images.delete(url);throw e;}));
   return images.get(url);
  }
  function cropped(sheet,rect){const [x,y,w,h]=rect,c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(sheet,x,y,w,h,0,0,w,h);return c;}
@@ -94,16 +117,31 @@ const ArtLoader=(()=>{
   c.getContext('2d').drawImage(img,-x,-y);return c;
  }
  function portrait(id,color,pose,selection=false){
-  const entry=manifest?.characters[id],baked=(selection?entry?.selectionPortraits||entry?.portraits:entry?.portraits)?.[color];if(baked&&(pose===0||pose===(entry.portraitPose??0))){if(selection)hudPortrait(id,color);return baked;}
+  const entry=manifest?.characters[id],baked=(selection?entry?.selectionPortraits||entry?.portraits:entry?.portraits)?.[color];if(baked&&(pose===0||pose===(entry.portraitPose??0)))return baked;
   if(!loaded||characterArt[id]?.pending)return null;
   const key=id+':'+color+':'+pose+':'+selection;
   if(!portraits.has(key)){const img=spriteFor({characterId:id,color},pose);if(img)portraits.set(key,(selection?portraitCanvas(img,id):img).toDataURL());}
   return portraits.get(key);
  }
+ const hudLoads=new Map();
+ function hudURL(id,color){const e=manifest?.characters[id];return e?.selectionPortraits?.[color]||e?.portraits?.[color];}
+ function loadHudPortrait(id,color){
+  const url=hudURL(id,color);
+  if(!url||hudImages.has(url))return hudLoads.get(url);
+  hudImages.set(url,null);
+  const pending=image(url).then(img=>hudImages.set(url,img),()=>{
+   const fallback=thumbnail(id,color)?.src;
+   return fallback&&image(fallback).then(img=>hudImages.set(url,img),()=>{});
+  }).finally(()=>hudLoads.delete(url));
+  hudLoads.set(url,pending);
+  return pending;
+ }
  function hudPortrait(id,color=0){
-  const entry=manifest?.characters[id],url=entry?.selectionPortraits?.[color]||entry?.portraits?.[color];
-  if(url){if(!hudImages.has(url)){hudImages.set(url,null);image(url).then(img=>hudImages.set(url,img)).catch(()=>hudImages.delete(url));}return hudImages.get(url)||decodedImages.get(thumbnail(id,color)?.src);}
-  const key=id+':'+color;if(!hudImages.has(key)){const img=spriteFor({characterId:id,color},entry?.portraitPose??0);if(img)hudImages.set(key,portraitCanvas(img,id));}return hudImages.get(key);
+  const url=hudURL(id,color);
+  if(url){void loadHudPortrait(id,color);const img=hudImages.get(url)||decodedImages.get(thumbnail(id,color)?.src);if(img)return img;}
+  const key=id+':'+color;
+  if(!hudImages.has(key)&&!characterArt[id]?.pending){const img=spriteFor({characterId:id,color},manifest?.characters[id]?.portraitPose??0);if(img)hudImages.set(key,portraitCanvas(img,id));}
+  return hudImages.get(key);
  }
  async function platform(){return manifest?.platform?image(manifest.platform):null;}
  function thumbnail(id,color=0){const entry=manifest?.characters[id],levels=entry?.selectionThumbnails;if(!levels?.length)return null;
@@ -112,5 +150,5 @@ const ArtLoader=(()=>{
   // existing native portrait instead of stretching the 560px menu thumbnail.
   if(nativeWidth>levels.at(-1).width&&entry.selectionPortraits?.[color])candidates.push(entry.selectionPortraits[color]+' '+nativeWidth+'w');
   return{src:levels[0].urls[color],srcset:candidates.join(', '),aspect:levels[0].width/levels[0].height};}
- return{init,load,prepare,prepared,retain,platform,portrait,hudPortrait,victoryFocus:id=>manifest?.characters[id]?.presentationFocus??.5,victoryPortrait:(id,color=0)=>presentationImages.get(id+':'+color)||hudPortrait(id,color),thumbnail,portraitCanvas,selectionCrop,tint,get enabled(){return!!manifest},get raw(){return raw},get diagnostics(){return{resident:[...resident.keys()],warmed:[...resident].map(([id,r])=>({id,colors:[...r.warmed]})),surfaces:[...resident.values()].reduce((n,r)=>n+r.surfaces.size,0)};}};
+ return{init,load,prepare,prepared,retain,decode,platform,portrait,hudPortrait,victoryFocus:id=>manifest?.characters[id]?.presentationFocus??.5,victoryPortrait:(id,color=0)=>presentationImages.get(id+':'+color)||hudPortrait(id,color),thumbnail,portraitCanvas,selectionCrop,tint,get enabled(){return!!manifest},get raw(){return raw},get diagnostics(){return{resident:[...resident.keys()],warmed:[...resident].map(([id,r])=>({id,colors:[...r.warmed]})),surfaces:[...resident.values()].reduce((n,r)=>n+r.surfaces.size,0)};}};
 })();
