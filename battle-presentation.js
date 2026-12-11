@@ -5,7 +5,7 @@ const BattlePresentation=(()=>{
  let atlas=null,pending=null,ending=null,introTotal=PresentationTiming.introFrames,introQueue=[],introStep=90;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const ease=v=>1-Math.pow(1-clamp(v,0,1),3);
- function load(){return pending??=new Promise(resolve=>{const im=new Image();im.onload=()=>{atlas=im;resolve();};im.onerror=()=>resolve();im.src='assets/presentation/cinematic-atlas.png';});}
+ function load(){return pending??=ArtLoader.decode('assets/presentation/cinematic-atlas.png').then(img=>{atlas=img;},()=>{pending=null;});}
  function stamp(n,x,y,w,h,alpha=1){if(!atlas)return;ctx.save();ctx.globalAlpha*=clamp(alpha,0,1);const sw=atlas.width/2,sh=atlas.height/2;
   // The blue artwork crosses the atlas midpoint into the gold cells. Exclude
   // that shared gutter while preserving the gold artwork's scale and position.

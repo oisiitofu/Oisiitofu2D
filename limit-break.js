@@ -189,8 +189,7 @@ const LimitCinematic=(()=>{
  function assets(id,names,{blackMatte=false,revision}={}){
   const images={};let pending,impactAtlas;
   const load=()=>pending??=Promise.all(names.map(async name=>{
-   const image=new Image();image.src='characters/'+id+'/assets/limit-'+name+'.webp'+(revision?'?v='+encodeURIComponent(revision):'');
-   await image.decode();
+   const image=await ArtLoader.decode('characters/'+id+'/assets/limit-'+name+'.webp'+(revision?'?v='+encodeURIComponent(revision):''));
    if(name==='effects')impactAtlas=blackMatte?keyImpactAtlas(image):image;
    images[name]=image;
   })).catch(error=>{pending=null;throw error;});

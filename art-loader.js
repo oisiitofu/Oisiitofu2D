@@ -5,6 +5,58 @@ const ArtLoader=(()=>{
  const raw=new URLSearchParams(location.search).has('rawArt');
  const images=new Map(),decodedImages=new Map(),portraits=new Map(),hudImages=new Map(),presentationImages=new Map(),pendingLoads=new Map(),resident=new Map();
  const mobile=()=>typeof TouchControls!=='undefined'&&TouchControls.enabled;
+ const battleQueue=[],previewQueue=[];
+ let active=0,activePreviews=0,resumeAt=0,resumeTimer;
+ function drain(){
+  const wait=resumeAt-Date.now();
+  if(wait>0){
+   clearTimeout(resumeTimer);
+   resumeTimer=setTimeout(drain,Math.min(wait,2147483647));
+   return;
+  }
+  while(active<4){
+   const preview=!battleQueue.length;
+   const job=preview?(activePreviews<2&&previewQueue.shift()):battleQueue.shift();
+   if(!job)return;
+   active++;
+   if(preview)activePreviews++;
+   void Promise.resolve().then(job.run).then(job.resolve,job.reject).finally(()=>{
+    active--;
+    if(preview)activePreviews--;
+    drain();
+   });
+  }
+ }
+ function schedule(run,preview=false){
+  return new Promise((resolve,reject)=>{(preview?previewQueue:battleQueue).push({run,resolve,reject});drain();});
+ }
+ function retryAfter(value){
+  if(!value)return 0;
+  return /^\d+$/.test(value)?Number(value)*1000:Math.max(0,Date.parse(value)-Date.now())||0;
+ }
+ async function download(url,read,preview=false){
+  let failure;
+  for(const delay of [0,350,1000,2500]){
+   if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+   try{
+    return await schedule(async()=>{
+     const response=await fetch(url,{cache:delay?'reload':'default',signal:AbortSignal.timeout(15000)});
+     if(response.ok)return read(response);
+     const retry=retryAfter(response.headers.get('Retry-After'));
+     if(response.status===429||response.status===503&&retry){
+      const wait=retry||Math.max(800,delay*2);
+      resumeAt=Math.max(resumeAt,Date.now()+wait);
+     }
+     await response.body?.cancel();
+     throw Object.assign(new Error('HTTP '+response.status),{status:response.status});
+    },preview);
+   }catch(error){
+    failure=error;
+    if(error.status>=400&&error.status<500&&error.status!==408&&error.status!==429)break;
+   }
+  }
+  throw new Error('Could not download '+new URL(url,document.baseURI).pathname,{cause:failure});
+ }
  // Physics needs native pose dimensions before a fighter's textures are resident.
  // These records are deliberately not drawable and keep hitbox sizing stable.
  function describe(id){const e=manifest?.characters[id];if(!e)return;const frames=e.frames.map(([, ,width,height])=>({width,height}));characterArt[id]={pending:true,frames,tints:Array(5).fill(frames),effects:e.effects.map(([, ,width,height])=>({width,height}))};}
@@ -19,24 +71,15 @@ const ArtLoader=(()=>{
   if(mobile()){await Promise.all(Array.from({length:Math.min(2,jobs.length)},async()=>{while(jobs.length)await warm(jobs.shift());}));}else for(const job of jobs)await warm(job);
  }
  function retain(players){if(!manifest)return;const keep=requests(players);for(const[id,r]of resident){if(keep.has(id))continue;for(const c of r.surfaces){c.width=c.height=1;}for(const[color,url]of (manifest.characters[id].presentationPortraits||[]).entries()){presentationImages.delete(id+':'+color);images.delete(url);decodedImages.delete(url);}for(const url of r.urls){images.delete(url);decodedImages.delete(url);}resident.delete(id);describe(id);if(id==='dragoon'){spriteFrames=[];tints=[];}if(id==='isaac')IsaacVFX.loadFrames([]);}}
- async function decode(url,{retry=false}={}){
-  const source=new URL(url,document.baseURI);
-  let failure;
-  for(const delay of [0,180,500]){
-   if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
-   const img=new Image(),request=new URL(source);
-   if(mobile())img.fetchPriority='high';
-   // A new URL bypasses an intermediary's cached error response.
-   if(delay||retry)request.searchParams.set('art-retry',Date.now().toString(36)+'-'+delay);
-   let timer;
-   try{
-    img.src=request.href;
-    await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Image download timed out')),10000);})]);
-    return img;
-   }catch(error){failure=error;img.removeAttribute('src');}
-   finally{clearTimeout(timer);}
-  }
-  throw new Error('Could not load image: '+source.pathname,{cause:failure});
+ async function decode(url,{preview=false,show}={}){
+  const source=await download(url,response=>response.blob(),preview);
+  const objectURL=URL.createObjectURL(source);
+  try{
+   if(show)return await show(objectURL);
+   const img=new Image();img.src=objectURL;
+   await img.decode();
+   return img;
+  }finally{URL.revokeObjectURL(objectURL);}
  }
  async function image(url){
   if(!images.has(url))images.set(url,decode(url).then(img=>{decodedImages.set(url,img);return img;}).catch(e=>{images.delete(url);throw e;}));
@@ -66,7 +109,7 @@ const ArtLoader=(()=>{
  async function init(){
   if(raw)return false;
   if(!initializing)initializing=(async()=>{
-   try{const res=await fetch('assets/ready/manifest.json');if(!res.ok)return false;manifest=await res.json();if(manifest.version!==1){manifest=null;return false;}}
+   try{manifest=await download('assets/ready/manifest.json',response=>response.json());if(manifest.version!==1){manifest=null;return false;}}
    catch{manifest=null;return false;}
    for(const id of Object.keys(manifest.characters))describe(id);
    Roster.artReady();
@@ -150,5 +193,5 @@ const ArtLoader=(()=>{
   // existing native portrait instead of stretching the 560px menu thumbnail.
   if(nativeWidth>levels.at(-1).width&&entry.selectionPortraits?.[color])candidates.push(entry.selectionPortraits[color]+' '+nativeWidth+'w');
   return{src:levels[0].urls[color],srcset:candidates.join(', '),aspect:levels[0].width/levels[0].height};}
- return{init,load,prepare,prepared,retain,decode,platform,portrait,hudPortrait,victoryFocus:id=>manifest?.characters[id]?.presentationFocus??.5,victoryPortrait:(id,color=0)=>presentationImages.get(id+':'+color)||hudPortrait(id,color),thumbnail,portraitCanvas,selectionCrop,tint,get enabled(){return!!manifest},get raw(){return raw},get diagnostics(){return{resident:[...resident.keys()],warmed:[...resident].map(([id,r])=>({id,colors:[...r.warmed]})),surfaces:[...resident.values()].reduce((n,r)=>n+r.surfaces.size,0)};}};
+ return{init,load,prepare,prepared,retain,decode,preview:run=>schedule(run,true),platform,portrait,hudPortrait,victoryFocus:id=>manifest?.characters[id]?.presentationFocus??.5,victoryPortrait:(id,color=0)=>presentationImages.get(id+':'+color)||hudPortrait(id,color),thumbnail,portraitCanvas,selectionCrop,tint,get enabled(){return!!manifest},get raw(){return raw},get diagnostics(){return{resident:[...resident.keys()],warmed:[...resident].map(([id,r])=>({id,colors:[...r.warmed]})),surfaces:[...resident.values()].reduce((n,r)=>n+r.surfaces.size,0)};}};
 })();

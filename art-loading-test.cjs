@@ -15,6 +15,7 @@ const base=process.env.GAME_URL||'http://localhost:4173';
   assert.equal(await page.locator('.fighter-card img').count(),await page.evaluate(()=>Roster.selectable.length));
   const sample=page.locator('.fighter-card[data-id="estelle"] img');
   await sample.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.querySelector('.fighter-card[data-id="estelle"] img').naturalWidth>0);
   await sample.evaluate(img=>img.decode());
   const portraitsMs=Date.now()-began;
   const checks=await page.evaluate(async(requested)=>{

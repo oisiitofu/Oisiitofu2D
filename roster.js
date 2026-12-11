@@ -267,29 +267,65 @@ const Roster=(()=>{
  function setTarget(value,preserveSeat=false){if(!preserveSeat)return BattlePlayers.setSelection(value==='cpu'?1:0);target=value==='cpu'&&$roster('battle-mode').value!=='online'?'cpu':'player';refreshSelection();}
  function setColor(value){if(BattlePlayers.setColor(value))return;if(target==='cpu'){$roster('color2').value=String(value);$roster('color2').dispatchEvent(new Event('change'));}else{selected=value;selectionArt();}}
  const displayedPortraits=new WeakMap();
- function displayPortrait(img,url,fallback,srcset=''){
+ const portraitObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.isIntersecting){
+   portraitObserver.unobserve(entry.target);
+   displayedPortraits.get(entry.target)?.load();
+  }
+ },{rootMargin:'80px'}):null;
+ function assignImage(img,assign){
+  return new Promise((resolve,reject)=>{
+   const complete=error=>{
+    clearTimeout(timer);
+    img.removeEventListener('load',loaded);
+    img.removeEventListener('error',failed);
+    if(error)reject(error);
+    else resolve();
+   };
+   const loaded=()=>complete(),failed=()=>complete(new Error('Image unavailable'));
+   const timer=setTimeout(failed,15000);
+   img.addEventListener('load',loaded);
+   img.addEventListener('error',failed);
+   assign();
+   if(img.localName==='img')void img.decode().then(loaded,failed);
+  });
+ }
+ function displayPortrait(img,url,fallback,srcset='',lazy=!!srcset){
   if(!url)return;
   const previous=displayedPortraits.get(img);
   if(previous?.url===url&&previous.srcset===srcset)return;
-  const request={url,srcset};displayedPortraits.set(img,request);
+  const request={url,srcset,load};displayedPortraits.set(img,request);
   img.style.visibility='';
-  img.onerror=async()=>{
-   img.onerror=null;
+  if(portraitObserver&&lazy)portraitObserver.observe(img);
+  else{portraitObserver?.unobserve(img);void load();}
+  async function load(){
+   const current=()=>displayedPortraits.get(img)===request;
+   try{
+    await ArtLoader.preview(()=>{
+     if(!current())return;
+     return assignImage(img,()=>{
+      img.loading='eager';
+      if(srcset)img.srcset=srcset;
+      else img.removeAttribute('srcset');
+      img.src=url;
+     });
+    });
+    return;
+   }catch{}
+   if(!current())return;
    const failed=img.currentSrc||new URL(url,document.baseURI).href;
-   let loaded;
-   try{loaded=await ArtLoader.decode(failed,{retry:true});}catch{}
-   for(const candidate of new Set([url,loaded?null:fallback?.()])){
-    if(loaded||displayedPortraits.get(img)!==request)break;
-    if(candidate&&new URL(candidate,document.baseURI).href!==failed)try{loaded=await ArtLoader.decode(candidate);}catch{}
+   for(const candidate of new Set([failed,new URL(url,document.baseURI).href,fallback?.()])){
+    if(!current())return;
+    if(!candidate)continue;
+    try{
+     await ArtLoader.decode(candidate,{preview:true,show:src=>{
+      if(current())return assignImage(img,()=>{img.removeAttribute('srcset');img.src=src;});
+     }});
+     return;
+    }catch{}
    }
-   if(displayedPortraits.get(img)!==request)return;
-   img.removeAttribute('srcset');
-   if(loaded)img.src=loaded.src;
-   else{img.style.visibility='hidden';img.removeAttribute('src');}
-  };
-  if(srcset)img.srcset=srcset;
-  else img.removeAttribute('srcset');
-  img.src=url;
+   if(current()){img.style.visibility='hidden';img.removeAttribute('src');}
+  }
  }
  function cardArt(grid=$roster('fighter-grid'),cards=grid.querySelectorAll('.fighter-card:not([hidden])')){
   const single=cards.length===1;
@@ -311,7 +347,10 @@ const Roster=(()=>{
  function artReady(){cardArt();selectionArt();}
  function selectionArt(){
   const id=activeId(),color=activeColor(),d=definitionFor(id),url=id==='random'?randomPortrait:ArtLoader.portrait(id,color,d.pose,true),portrait=document.querySelector('#selected-portrait');displayPortrait(portrait,url,()=>ArtLoader.thumbnail(id,color)?.src);
-  document.querySelectorAll('[data-home-fighter]').forEach(el=>{if(typeof TouchControls!=='undefined'&&TouchControls.enabled){el.loading='lazy';el.decoding='async';el.fetchPriority='low';}const url=ArtLoader.portrait(el.dataset.homeFighter,0,0);if(url&&el.getAttribute('src')!==url)el.src=url;});document.querySelector('#costume-name').textContent=names[color];document.querySelectorAll('#swatches button').forEach((b,i)=>{b.classList.toggle('selected',i===color);b.setAttribute('aria-pressed',String(i===color));});
+  document.querySelectorAll('[data-home-fighter]').forEach(el=>{
+   const id=el.dataset.homeFighter;displayPortrait(el,ArtLoader.portrait(id,0,0),()=>ArtLoader.thumbnail(id)?.src,'',true);
+  });
+  document.querySelector('#costume-name').textContent=names[color];document.querySelectorAll('#swatches button').forEach((b,i)=>{b.classList.toggle('selected',i===color);b.setAttribute('aria-pressed',String(i===color));});
   for(const slot of ['player','cpu']){
    const id=slot==='player'?chosen:$roster('cpu-character').value,slotColor=slot==='player'?selected:+$roster('color2').value;
    const url=id==='random'?randomPortrait:ArtLoader.portrait(id,slotColor,0,true);
@@ -382,14 +421,10 @@ const Roster=(()=>{
   const images=container.querySelectorAll('[data-stage-preview]');
   const load=image=>{
    const attribute=image.localName==='image'?'href':'src',url=image.dataset.stagePreview;
-   image.addEventListener('error',async()=>{
-    try{const recovered=await ArtLoader.decode(url,{retry:true});image.setAttribute(attribute,recovered.src);}
-    catch{
+   void ArtLoader.decode(url,{preview:true,show:src=>assignImage(image,()=>image.setAttribute(attribute,src))}).catch(()=>{
      if(attribute==='href')image.remove();
-     else image.outerHTML=stagePreview(StageCatalog.get(image.closest('[data-stage]').dataset.stage),null);
-    }
-   },{once:true});
-   image.setAttribute(attribute,url);
+     else if(image.isConnected)image.outerHTML=stagePreview(StageCatalog.get(image.closest('[data-stage]').dataset.stage),null);
+   });
   };
   if(typeof IntersectionObserver!=='function'){images.forEach(load);return;}
   const observer=new IntersectionObserver(entries=>{
